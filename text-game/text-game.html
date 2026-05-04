@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>文字冒险游戏</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI','Microsoft YaHei',sans-serif;background:#0f111a;color:#d0d5dd;height:100vh;overflow:hidden;display:flex;flex-direction:column}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:#1a1d2e}::-webkit-scrollbar-thumb{background:#3a3f5e;border-radius:3px}
+*{scrollbar-width:thin;scrollbar-color:#3a3f5e #1a1d2e}
+
+#status-bar{background:#141829;border-bottom:2px solid #2a3050;padding:10px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;min-height:80px;z-index:10}
+#status-bar .char-group{display:flex;align-items:center;gap:10px}
+#char-name{font-size:1.3em;font-weight:bold;color:#f0c040;min-width:60px;border:none;background:transparent;outline:none;cursor:text}
+#char-day{color:#8899aa;font-size:0.9em;white-space:nowrap}
+#char-level{color:#4ade80;font-weight:bold;font-size:0.95em}
+#char-exp{color:#888;font-size:0.85em}
+.resource-bar-wrap{display:flex;align-items:center;gap:4px;min-width:120px}
+.resource-bar-wrap .icon{font-size:1em;min-width:2em;text-align:center}
+.resource-bar-wrap .bar-bg{width:100px;height:10px;background:#2a2e40;border-radius:5px;overflow:hidden}
+.resource-bar-wrap .bar-fill{height:100%;border-radius:5px;transition:width 0.3s}
+.resource-bar-wrap .bar-fill.low{animation:blink 1s infinite}
+@keyframes blink{50%{opacity:0.5}}
+.resource-bar-wrap .bar-text{font-size:0.7em;color:#999;min-width:60px;white-space:nowrap}
+.attr-display{display:flex;align-items:center;gap:3px;background:#1e2238;padding:3px 8px;border-radius:4px;font-size:0.85em;white-space:nowrap}
+#controls{display:flex;gap:6px;margin-left:auto}
+button{padding:5px 12px;border:1px solid #3a3f5e;border-radius:4px;background:#1e2238;color:#d0d5dd;cursor:pointer;font-size:0.85em;transition:all 0.2s}
+button:hover{background:#2a3050}
+button:active{transform:scale(0.97)}
+button.active{background:#4ade80;color:#0f111a;border-color:#4ade80}
+button.danger{background:#7f1d1d;border-color:#991b1b;color:#fca5a5}
+button.danger:hover{background:#991b1b}
+.speed-btn{min-width:40px}
+.speed-btn.selected{background:#f0c040;color:#0f111a;border-color:#f0c040}
+
+#group-progress{background:#11162a;border-bottom:1px solid #2a3050;padding:6px 20px;display:none;align-items:center;gap:10px;font-size:0.85em}
+#group-progress #gp-name{color:#f0c040;font-weight:bold;white-space:nowrap}
+#group-progress .gp-bar-bg{flex:1;height:6px;background:#2a2e40;border-radius:3px;overflow:hidden;max-width:200px}
+#group-progress .gp-bar-fill{height:100%;background:linear-gradient(90deg,#4ade80,#f0c040);border-radius:3px;transition:width 0.3s}
+#group-progress #gp-text{color:#889;font-size:0.8em;white-space:nowrap}
+
+#main-layout{display:flex;flex:1;overflow:hidden}
+#sidebar{width:260px;min-width:260px;background:#141829;border-right:2px solid #2a3050;display:flex;flex-direction:column}
+.sidebar-section{padding:10px 12px;overflow:hidden;display:flex;flex-direction:column}
+.sidebar-section:first-child{flex:1}.sidebar-section:nth-child(2){flex:1;border-top:2px solid #2a3050}
+.sidebar-title{font-size:0.85em;font-weight:bold;color:#8899aa;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;padding-bottom:4px;border-bottom:1px solid #2a3050}
+#companion-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+.companion-card{position:relative;background:#1a1f35;border:1px solid #2a3050;border-radius:6px;padding:8px 10px;display:flex;align-items:center;gap:8px;font-size:0.85em}
+.comp-remove{position:absolute;top:2px;right:4px;padding:0 5px;font-size:0.7em;background:transparent;border:none;color:#666;cursor:pointer}
+.comp-remove:hover{color:#f87171}
+.companion-card .c-icon{font-size:1.5em}
+.companion-card .c-info{flex:1;min-width:0}
+.companion-card .c-name{font-weight:bold;color:#e0e0e0}
+.companion-card .c-desc{font-size:0.75em;color:#777;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.companion-card .c-hp-bar{width:100%;height:4px;background:#2a2e40;border-radius:2px;margin-top:3px;overflow:hidden}
+.companion-card .c-hp-fill{height:100%;background:#4ade80;border-radius:2px;transition:width 0.3s}
+.companion-card .c-attrs{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.companion-card .c-attr{font-size:0.7em;color:#8899aa;background:#15192a;padding:1px 5px;border-radius:3px;white-space:nowrap}
+.empty-hint{color:#555;font-size:0.8em;font-style:italic;text-align:center;padding:20px 0}
+#summary-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.summary-title{font-size:0.72em;color:#f0c040;padding:6px 0 1px 0;font-weight:bold;border-bottom:1px dotted #2a3050;margin-top:2px}
+.summary-item{font-size:0.8em;padding:2px 0}
+.summary-item .s-pos{color:#4ade80}.summary-item .s-neg{color:#f87171}.summary-item .s-neu{color:#888}
+
+#event-panel{flex:1;display:flex;flex-direction:column;overflow:hidden}
+#event-header{padding:10px 20px;border-bottom:1px solid #2a3050;display:flex;justify-content:space-between;align-items:center;background:#11162a}
+#event-header h3{font-size:1em;color:#f0c040}
+.event-stats{font-size:0.8em;color:#777}
+#event-log{flex:1;overflow-y:auto;padding:6px 20px;display:flex;flex-direction:column-reverse;gap:6px}
+.event-entry{background:#1a1f35;border:1px solid #2a3050;border-radius:6px;padding:10px 14px}
+.event-entry.positive{border-left:3px solid #4ade80}.event-entry.negative{border-left:3px solid #f87171}.event-entry.neutral{border-left:3px solid #fbbf24}
+.event-entry .e-header{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.event-entry .e-cat{font-size:0.75em;padding:1px 6px;border-radius:3px}
+.event-entry .e-cat.pos{background:#14532d;color:#4ade80}.event-entry .e-cat.neg{background:#4a1010;color:#f87171}.event-entry .e-cat.neu{background:#3a3010;color:#fbbf24}
+.event-entry .e-time{font-size:0.75em;color:#666}
+.event-entry .e-title{font-weight:bold;color:#e0e0e0}
+.event-entry .e-desc{font-size:0.85em;color:#999;margin-bottom:4px}
+.event-entry .e-effects{display:flex;gap:10px;flex-wrap:wrap;font-size:0.8em}
+.event-entry .e-effects span{padding:1px 6px;border-radius:3px}
+.eff-pos{background:#144a28;color:#4ade80}.eff-neg{background:#4a1515;color:#f87171}.eff-exp{color:#a78bfa}
+#event-placeholder{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#555;gap:10px}
+#event-placeholder .ph-icon{font-size:3em}#event-placeholder .ph-text{font-size:1em}#event-placeholder .ph-sub{font-size:0.8em}
+
+#branch-overlay,#game-over-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.85);display:none;align-items:center;justify-content:center;z-index:100}
+#branch-dialog{background:#1a1f35;border:2px solid #a78bfa;border-radius:12px;padding:30px 40px;max-width:550px;width:90%;max-height:80vh;overflow-y:auto}
+#branch-icon{font-size:2em;text-align:center;margin-bottom:10px}
+#branch-dialog h2{font-size:1.3em;color:#f0c040;margin-bottom:10px}
+#branch-desc{color:#999;margin-bottom:20px}
+.branch-opt{background:#1e2238;border:1px solid #2a3050;border-radius:8px;padding:12px 16px;margin-bottom:8px;cursor:pointer;transition:all 0.2s;display:flex;gap:12px;align-items:flex-start}
+.branch-opt:hover{background:#252a45;border-color:#4ade80}
+.branch-opt.locked{opacity:0.5;cursor:not-allowed}
+.branch-opt.locked:hover{border-color:#2a3050;background:#1e2238}
+.branch-opt .bo-icon{font-size:1.5em;min-width:30px;text-align:center}
+.branch-opt .bo-info{flex:1}
+.branch-opt .bo-label{font-weight:bold;color:#e0e0e0;margin-bottom:4px}
+.branch-opt .bo-desc{font-size:0.85em;color:#888;margin-bottom:4px}
+.branch-opt .bo-target{font-size:0.75em;color:#a78bfa}
+.branch-opt.locked .bo-label{color:#666}
+
+#game-over-dialog{background:#1a1f35;border:2px solid #f87171;border-radius:12px;padding:30px 40px;text-align:center;max-width:400px}
+#game-over-dialog h2{font-size:1.5em;color:#f87171;margin-bottom:15px}
+#game-over-dialog .go-stat{color:#999;margin:6px 0;font-size:0.95em}
+#game-over-dialog .go-stat span{color:#f0c040;font-weight:bold}
+#game-over-dialog button{margin-top:20px}
+
+/* 编辑页样式 */
+.edit-wrap{display:none;position:fixed;inset:0;background:#0f111a;z-index:200;overflow-y:auto;padding:20px 40px}
+.edit-wrap.show{display:block}
+.edit-wrap h1{color:#f0c040;margin-bottom:20px;font-size:1.3em}
+.edit-wrap .tabs{display:flex;gap:2px;margin-bottom:20px;flex-wrap:wrap}
+.edit-wrap .tab-btn{padding:8px 16px;border:1px solid #2a3050;border-bottom:none;border-radius:6px 6px 0 0;background:#1a1f35;color:#889;cursor:pointer;font-size:0.9em}
+.edit-wrap .tab-btn:hover{background:#252a45;color:#ddd}
+.edit-wrap .tab-btn.active{background:#252a45;color:#f0c040;border-color:#f0c040 #3a3f5e #252a45 #3a3f5e}
+.edit-wrap .tab-content{display:none}
+.edit-wrap .tab-content.active{display:block}
+.edit-wrap .section{background:#1a1f35;border:1px solid #2a3050;border-radius:8px;padding:20px;margin-bottom:16px}
+.edit-wrap .section h3{color:#c0c0d0;font-size:0.95em;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid #2a3050}
+.edit-wrap label{display:block;margin-bottom:4px;color:#889;font-size:0.8em}
+.edit-wrap input,.edit-wrap select,.edit-wrap textarea{background:#11162a;border:1px solid #2a3050;border-radius:4px;color:#ddd;padding:6px 10px;font-size:0.85em;width:100%;outline:none}
+.edit-wrap input:focus,.edit-wrap textarea:focus{border-color:#f0c040}
+.edit-wrap textarea{resize:vertical;font-family:inherit}
+.edit-wrap .row{display:flex;gap:12px;align-items:flex-end;margin-bottom:10px;flex-wrap:wrap}
+.edit-wrap .row>div{flex:1;min-width:120px}
+.edit-wrap .row>div.wide{flex:2}
+.edit-wrap .row>div.narrow{flex:0.5;min-width:60px}
+.edit-wrap button{padding:6px 14px;border:1px solid #3a3f5e;border-radius:4px;background:#1e2238;color:#d0d5dd;cursor:pointer;font-size:0.85em;transition:.2s}
+.edit-wrap button:hover{background:#2a3050}
+.edit-wrap button.danger{background:#7f1d1d;border-color:#991b1b;color:#fca5a5}
+.edit-wrap button.primary{background:#1a4a2a;border-color:#4ade80;color:#4ade80}
+.edit-wrap button.small{padding:3px 8px;font-size:0.75em}
+.edit-wrap .attr-row,.edit-wrap .res-row{background:#15192a;padding:8px 12px;border-radius:4px;margin-bottom:6px}
+.edit-wrap .companion-card-e{background:#15192a;border:1px solid #2a3050;border-radius:6px;padding:14px;margin-bottom:10px}
+.edit-wrap .c-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.edit-wrap .table-bar{display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap;align-items:center}
+.edit-wrap .table-bar input{width:200px}.edit-wrap .table-bar select{width:120px}
+.edit-wrap table{width:100%;border-collapse:collapse;font-size:0.8em}
+.edit-wrap th,.edit-wrap td{padding:6px 8px;text-align:left;border-bottom:1px solid #222840}
+.edit-wrap th{color:#889;font-weight:bold;background:#15192a;position:sticky;top:0}
+.edit-wrap tr:hover{background:#1e2540}
+.edit-wrap td.editable{cursor:pointer}.edit-wrap td.editable:hover{background:#252a45}
+.edit-wrap td.editable.editing{padding:0}
+.edit-wrap td.editable.editing input,.edit-wrap td.editable.editing select{border:1px solid #f0c040;width:100%;height:100%;padding:4px 8px}
+.edit-wrap .pagination{display:flex;gap:4px;margin-top:12px;align-items:center}
+.edit-wrap .pagination button{min-width:32px;text-align:center}
+.edit-wrap .pagination button.current{background:#f0c040;color:#0f111a;border-color:#f0c040}
+.edit-wrap .csv-bar{display:flex;gap:10px;margin-top:15px;align-items:center}
+.edit-wrap .toast{position:fixed;top:20px;right:20px;padding:10px 20px;border-radius:6px;color:#fff;font-size:0.9em;z-index:300;opacity:0;transition:.3s;pointer-events:none}
+.edit-wrap .toast.show{opacity:1}
+.edit-wrap .toast.ok{background:#14532d;border:1px solid #4ade80}
+.edit-wrap .toast.err{background:#4a1010;border:1px solid #f87171}
+.edit-wrap .rpt-true{color:#4ade80;cursor:pointer;font-weight:bold}
+.edit-wrap .rpt-false{color:#f87171;cursor:pointer}
+.edit-wrap .group-card{background:#15192a;border:1px solid #2a3050;border-radius:6px;padding:14px;margin-bottom:10px}
+.edit-wrap .group-card .g-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.edit-wrap .ev-seq-item{display:flex;align-items:center;gap:8px;padding:4px 8px;background:#1e2238;border-radius:4px;margin-bottom:4px;font-size:0.82em}
+.edit-wrap .ev-seq-item span{color:#888;min-width:40px}
+.edit-wrap .ev-seq-item .ev-title{flex:1;color:#ddd}
+.edit-wrap .chk{width:auto!important;min-width:auto!important;flex:0!important}
+.edit-wrap .close-edit{position:fixed;top:10px;right:20px;font-size:1.5em;cursor:pointer;color:#889;z-index:301}
+.edit-wrap .close-edit:hover{color:#f87171}
+.edit-wrap .opt-card{background:#15192a;border:1px solid #2a3050;border-radius:6px;padding:10px;margin:8px 0}
+.edit-wrap .opt-card label{display:inline-block;margin:4px 0 2px;color:#889;min-width:60px}
+.edit-wrap .opt-card input,.edit-wrap .opt-card select{width:auto!important;min-width:80px}
+.branch-dialog{background:#1a1f35;border:2px solid #a78bfa;border-radius:12px;padding:20px 30px;max-width:600px;width:90%;max-height:85vh;overflow-y:auto;color:#ddd}
+.branch-dialog h3{color:#f0c040;margin-bottom:10px}
+.branch-dialog label{display:inline-block;margin:4px 0 2px;color:#889;min-width:60px;font-size:0.85em}
+.branch-dialog input,.branch-dialog select{background:#11162a;border:1px solid #2a3050;color:#ddd;padding:4px 8px;border-radius:4px;margin:2px;font-size:0.85em}
+.branch-dialog button{padding:4px 10px;border:1px solid #3a3f5e;border-radius:4px;background:#1e2238;color:#ddd;cursor:pointer;font-size:0.8em;margin:2px}
+.branch-dialog button.primary{background:#1a4a2a;border-color:#4ade80;color:#4ade80}
+.branch-dialog button.danger{background:#7f1d1d;border-color:#991b1b;color:#fca5a5}
+.branch-dialog .opt-card{background:#15192a;border:1px solid #2a3050;border-radius:6px;padding:10px;margin:8px 0}
+.recruit-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;z-index:260}
+.recruit-dialog{background:#1a1f35;border:2px solid #4ade80;border-radius:12px;padding:20px 30px;max-width:620px;width:90%;max-height:85vh;overflow-y:auto;color:#ddd}
+.recruit-dialog h3{color:#f0c040;margin-bottom:15px}
+.recruit-dialog h4{color:#a78bfa;margin:12px 0 6px 0;font-size:0.9em}
+.recruit-dialog label{display:inline-block;margin:4px 0 2px;color:#889;min-width:60px;font-size:0.82em}
+.recruit-dialog input,.recruit-dialog select{background:#11162a;border:1px solid #2a3050;color:#ddd;padding:4px 8px;border-radius:4px;margin:2px;font-size:0.85em}
+.recruit-dialog button{padding:4px 10px;border:1px solid #3a3f5e;border-radius:4px;background:#1e2238;color:#ddd;cursor:pointer;font-size:0.8em;margin:2px}
+.recruit-dialog button.primary{background:#1a4a2a;border-color:#4ade80;color:#4ade80}
+.recruit-dialog button.danger{background:#7f1d1d;border-color:#991b1b;color:#fca5a5}
+.recruit-dialog .comp-block{background:#15192a;border:1px solid #2a3050;border-radius:6px;padding:8px 12px;margin:6px 0}
+</style>
+</head>
+<body>
+
+<!-- 游戏页面 -->
+<div id="status-bar">
+  <div class="char-group">
+    <input id="char-name" value="冒险者" maxlength="12" title="点击修改主角名">
+    <span id="char-day">第 0 天</span><span id="char-level">Lv.1</span><span id="char-exp">EXP: 0/100</span>
+  </div>
+  <div id="resources-display"></div><div id="attributes-display"></div>
+  <div id="controls">
+    <button class="speed-btn" data-speed="1" onclick="G.setSpeed(1)">1x</button>
+    <button class="speed-btn" data-speed="2" onclick="G.setSpeed(2)">2x</button>
+    <button id="btn-start" onclick="G.toggle()">开始</button>
+    <button class="danger" onclick="G.reset()">重置</button>
+    <button onclick="toggleEdit()">编辑</button>
+  </div>
+</div>
+<div id="group-progress"><span id="gp-name"></span><div class="gp-bar-bg"><div class="gp-bar-fill" id="gp-bar-fill"></div></div><span id="gp-text"></span></div>
+<div id="main-layout">
+  <div id="sidebar">
+    <div class="sidebar-section"><div class="sidebar-title">伙伴</div><div id="companion-list"><div class="empty-hint">等待游戏开始...</div></div></div>
+    <div class="sidebar-section"><div class="sidebar-title">事件摘要</div><div id="summary-list"><div class="empty-hint">暂无事件摘要</div></div></div>
+  </div>
+  <div id="event-panel">
+    <div id="event-header"><h3>事件日志</h3><span class="event-stats" id="event-stats">尚未开始</span></div>
+    <div id="event-log"><div id="event-placeholder"><span class="ph-icon">&#9203;</span><span class="ph-text">等待冒险开始</span><span class="ph-sub">点击上方「开始」按钮开启旅程</span></div></div>
+  </div>
+</div>
+<div id="branch-overlay"><div id="branch-dialog"><div id="branch-icon">&#9889;</div><h2 id="branch-title"></h2><p id="branch-desc"></p><div id="branch-options"></div></div></div>
+<div id="game-over-overlay"><div id="game-over-dialog"><h2>游戏结束</h2><p class="go-stat">存活天数：<span id="go-days">0</span></p><p class="go-stat">到达等级：<span id="go-level">1</span></p><p class="go-stat">事件总数：<span id="go-events">0</span></p><p class="go-stat">正面事件：<span id="go-pos">0</span></p><p class="go-stat">负面事件：<span id="go-neg">0</span></p><button onclick="G.reset()">重新开始</button></div></div>
+
+<!-- 编辑页面 -->
+<div class="edit-wrap" id="edit-panel">
+  <span class="close-edit" onclick="toggleEdit()" title="关闭编辑">&#10005;</span>
+  <div class="toast" id="toast"></div>
+  <h1>配置编辑</h1>
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="char" onclick="switchEditTab('char')">- 主角配置 -</button>
+    <button class="tab-btn" data-tab="companions" onclick="switchEditTab('companions')">- 伙伴管理 -</button>
+    <button class="tab-btn" data-tab="events" onclick="switchEditTab('events')">- 事件管理 -</button>
+    <button class="tab-btn" data-tab="groups" onclick="switchEditTab('groups')">- 事件组 -</button>
+  </div>
+  <div class="tab-content active" id="tab-char">
+    <div class="section"><h3>基本信息</h3><div class="row"><div><label>主角名</label><input id="cfg-name"></div><div><label>升级经验公式</label><input id="cfg-exp-fml"></div><div class="narrow"><label>HP增益</label><input id="cfg-hp-gain" type="number"></div><div class="narrow"><label>MP增益</label><input id="cfg-mp-gain" type="number"></div><div class="narrow"><label>属性增益</label><input id="cfg-attr-gain" type="number"></div></div></div>
+    <div class="section"><h3>资源<button class="small" onclick="editAddRes()">+</button></h3><div id="res-list"></div></div>
+    <div class="section"><h3>属性<button class="small" onclick="editAddAttr()">+</button></h3><div id="attr-list"></div></div>
+    <button class="primary" onclick="editSaveConfig()">保存配置</button> <button onclick="editLoadConfigUI()">刷新</button>
+  </div>
+  <div class="tab-content" id="tab-companions"><div class="section"><button onclick="editAddCompanion()">+ 新增伙伴</button></div><div id="comp-list"></div><button class="primary" onclick="editSaveCompanions()">保存</button> <button onclick="editLoadCompanionsUI()">刷新</button></div>
+  <div class="tab-content" id="tab-events">
+    <div class="section"><button onclick="editAddEvent()">+ 新增</button> <button onclick="editDelSelected()">删除选中</button> <span style="font-size:0.8em;color:#777" id="ev-count"></span></div>
+    <div class="table-bar"><input id="ev-search" placeholder="搜索..." oninput="editRenderEvents(1)"><select id="ev-filter" onchange="editRenderEvents(1)"><option value="all">全部</option><option value="positive">正面</option><option value="negative">负面</option><option value="neutral">中立</option><option value="branch">分支</option><option value="group">事件组</option></select><span style="font-size:0.8em;color:#777">每页20条</span></div>
+    <table><thead><tr><th width="20"><input type="checkbox" id="ev-select-all" onchange="editToggleAll()"></th><th width="40">ID</th><th width="120">标题</th><th>描述</th><th width="50">类别</th><th width="40">权重</th><th width="60">可重复</th><th width="70">事件组</th><th>效果</th><th width="80">操作</th></tr></thead><tbody id="ev-tbody"></tbody></table>
+    <div class="pagination" id="ev-pagination"></div>
+    <div class="csv-bar"><span>CSV导出:</span><button onclick="editExportCSV()">下载</button><span style="margin-left:20px">CSV导入:</span><input type="file" id="csv-file" accept=".csv" onchange="editImportCSV()"></div>
+    <button class="primary" onclick="editSaveEvents()">保存</button> <button onclick="editLoadEventsUI()">刷新</button>
+  </div>
+  <div class="tab-content" id="tab-groups"><div class="section"><button onclick="editAddGroup()">+ 新增事件组</button></div><div id="group-list"></div><button class="primary" onclick="editSaveGroups()">保存</button> <button onclick="editLoadGroupsUI()">刷新</button></div>
+</div>
+
+<script>
+// ==================== 默认数据 ====================
+var DEFAULT_CONFIG = {"name":"冒险者","attributes":[{"id":"str","label":"力量","icon":"💪","default":10,"min":1,"max":999},{"id":"agi","label":"敏捷","icon":"🏃","default":10,"min":1,"max":999},{"id":"int","label":"智力","icon":"🧠","default":10,"min":1,"max":999},{"id":"luk","label":"幸运","icon":"🍀","default":5,"min":1,"max":999}],"resources":[{"id":"hp","label":"生命值","icon":"❤️","default":100,"max":100,"min":0},{"id":"mp","label":"法力值","icon":"💧","default":50,"max":50,"min":0}],"level_up_exp_formula":"level * 100","level_up_hp_gain":20,"level_up_mp_gain":10,"level_up_attr_gain":1};
+
+var DEFAULT_COMPANIONS = {"companions":[{"id":"knight","name":"见习骑士","icon":"🗡️","description":"一位忠诚的骑士学徒","attributes":{"str":12,"agi":6,"int":4,"luk":3},"resources":{"hp":80,"mp":20},"effects":{"str":2,"agi":0,"int":0,"luk":0,"hp":0,"mp":0}},{"id":"elf","name":"森林精灵","icon":"🏹","description":"来自远古森林的精灵射手","attributes":{"str":5,"agi":14,"int":10,"luk":8},"resources":{"hp":60,"mp":40},"effects":{"str":0,"agi":2,"int":1,"luk":0,"hp":0,"mp":0}},{"id":"mage","name":"流浪法师","icon":"🔮","description":"游历四方的神秘法师","attributes":{"str":3,"agi":5,"int":15,"luk":10},"resources":{"hp":40,"mp":80},"effects":{"str":0,"agi":0,"int":3,"luk":1,"hp":0,"mp":5}},{"id":"thief","name":"暗影盗贼","icon":"🗿","description":"敏捷的夜行者，擅长偷袭","attributes":{"str":7,"agi":16,"int":6,"luk":12},"resources":{"hp":50,"mp":15},"effects":{"str":0,"agi":3,"int":0,"luk":2,"hp":-5,"mp":0}},{"id":"priest","name":"圣光祭司","icon":"✝️","description":"掌握治愈之力的圣职者","attributes":{"str":4,"agi":6,"int":14,"luk":15},"resources":{"hp":55,"mp":90},"effects":{"str":0,"agi":0,"int":2,"luk":0,"hp":10,"mp":10}}]};
+
+var DEFAULT_EVENTS = [{"id":1,"title":"发现宝藏","description":"你在山洞中发现了一箱金币！","category":"positive","weight":10,"effects":{"str":1,"agi":0,"int":0,"luk":0,"hp":0,"mp":0,"exp":20},"repeatable":true,"group_id":null,"is_branch":false,"branch_options":null},{"id":2,"title":"遭遇狼群","description":"一群野狼从树林中冲出！你奋力抵抗。","category":"negative","weight":10,"effects":{"str":0,"agi":0,"int":0,"luk":0,"hp":-15,"mp":0,"exp":10},"repeatable":true,"group_id":null,"is_branch":false,"branch_options":null},{"id":3,"title":"学习古卷","description":"你发现了一本古老的魔法书卷。","category":"positive","weight":8,"effects":{"str":0,"agi":0,"int":2,"luk":0,"hp":0,"mp":5,"exp":15},"repeatable":true,"group_id":null,"is_branch":false,"branch_options":null},{"id":4,"title":"迷雾森林","description":"浓雾笼罩了道路，你小心翼翼地前进。","category":"neutral","weight":10,"effects":{"str":0,"agi":1,"int":0,"luk":0,"hp":-5,"mp":0,"exp":5},"repeatable":true,"group_id":null,"is_branch":false,"branch_options":null},{"id":5,"title":"山体滑坡","description":"前方道路被山体滑坡阻断，你不得不绕路。","category":"negative","weight":7,"effects":{"str":0,"agi":0,"int":0,"luk":0,"hp":-10,"mp":0,"exp":3},"repeatable":true,"group_id":null,"is_branch":false,"branch_options":null},{"id":6,"title":"铁匠铺","description":"你路过一个铁匠铺，工匠帮你强化了装备。","category":"positive","weight":8,"effects":{"str":2,"agi":0,"int":0,"luk":0,"hp":0,"mp":0,"exp":10},"repeatable":true,"group_id":null,"is_branch":false,"branch_options":null},{"id":7,"title":"草药采集","description":"你发现了一片珍贵的草药，用它恢复了体力。","category":"positive","weight":10,"effects":{"str":0,"agi":0,"int":0,"luk":0,"hp":15,"mp":0,"exp":5},"repeatable":true,"group_id":null,"is_branch":false,"branch_options":null},{"id":8,"title":"盗贼伏击","description":"路边的盗贼突然发动了偷袭！","category":"negative","weight":8,"effects":{"str":0,"agi":0,"int":0,"luk":0,"hp":-20,"mp":0,"exp":15},"repeatable":true,"group_id":null,"is_branch":false,"branch_options":null},{"id":9,"title":"圣泉洗浴","description":"你发现了一眼圣泉，在其中沐浴后感到精力充沛。","category":"positive","weight":5,"effects":{"str":1,"agi":1,"int":1,"luk":0,"hp":20,"mp":10,"exp":10},"repeatable":true,"group_id":null,"is_branch":false,"branch_options":null},{"id":10,"title":"暴风雨","description":"突如其来的暴风雨让你全身湿透，体力受损。","category":"negative","weight":8,"effects":{"str":0,"agi":0,"int":0,"luk":0,"hp":-8,"mp":0,"exp":2},"repeatable":true,"group_id":null,"is_branch":false,"branch_options":null}];
+
+// 为减少代码长度，后续事件(11-40)用简化方式填充
+var _more = [
+["商人交易","一位商人用魔药跟你交换了一些旧装备。","positive",6,{str:0,agi:0,int:1,luk:0,hp:5,mp:5,exp:8}],
+["危险陷阱","你不慎踩中了捕兽夹，腿部受伤。","negative",7,{str:0,agi:-1,int:0,luk:0,hp:-12,mp:0,exp:5}],
+["冥想修行","你在一座古庙中冥想了数小时，精神力量得到提升。","positive",6,{str:0,agi:0,int:3,luk:0,hp:0,mp:15,exp:12}],
+["河道洪水","过河时水位突然上涨，你损失了一些装备。","negative",6,{str:-1,agi:0,int:0,luk:0,hp:-5,mp:0,exp:3}],
+["幸运符","你在路边捡到了一枚幸运符，感觉运气好了起来。","positive",5,{str:0,agi:0,int:0,luk:2,hp:0,mp:0,exp:5}],
+["恶作剧精灵","一个调皮的小精灵偷走了你的一些食物。","neutral",6,{str:0,agi:0,int:1,luk:-1,hp:-3,mp:0,exp:4}],
+["武道修炼","偶遇一位隐士，传授了你一些战斗技巧。","positive",5,{str:3,agi:1,int:0,luk:0,hp:0,mp:0,exp:18}],
+["疲惫行军","连续多日的行军让你疲惫不堪。","negative",9,{str:0,agi:0,int:0,luk:0,hp:-10,mp:-5,exp:2}],
+["精灵祝福","森林的精灵们为你献上了祝福。","positive",4,{str:1,agi:2,int:1,luk:1,hp:10,mp:5,exp:15}],
+["龙之威压","远处传来巨龙的咆哮，恐惧让你失去了冷静。","negative",4,{str:0,agi:0,int:-1,luk:0,hp:-5,mp:-10,exp:8}],
+["神秘商人","一个神秘的商人让你尝试了一种未知药水。","neutral",5,{str:1,agi:0,int:2,luk:0,hp:-8,mp:0,exp:7}],
+["营地篝火","你扎营生火，夜晚的温暖让你恢复了一些体力。","positive",12,{str:0,agi:0,int:0,luk:0,hp:8,mp:5,exp:3}],
+["蛇咬伤","你不慎被毒蛇咬了一口。","negative",7,{str:0,agi:0,int:0,luk:0,hp:-18,mp:0,exp:6}],
+["远古城堡","你探索了一座远古遗迹，发现了珍贵的知识。","positive",4,{str:2,agi:0,int:3,luk:0,hp:0,mp:0,exp:25}],
+["沼泽瘴气","沼泽中的毒瘴让你头晕目眩。","negative",6,{str:-1,agi:-1,int:-1,luk:0,hp:-10,mp:-5,exp:4}],
+["星座指引","夜观星象，你获得了命运的指引。","positive",4,{str:0,agi:0,int:1,luk:3,hp:0,mp:0,exp:10}],
+["山匪勒索","山匪拦路，你只能破财消灾。","negative",6,{str:0,agi:0,int:0,luk:-1,hp:-5,mp:0,exp:5}],
+["骑术训练","你花了一天时间练习骑术，身体更加灵活。","positive",5,{str:1,agi:2,int:0,luk:0,hp:0,mp:0,exp:12}],
+["地精巢穴","无意中闯入地精的巢穴，遭遇围攻。","negative",5,{str:0,agi:0,int:0,luk:0,hp:-25,mp:0,exp:20}],
+["神秘遗物","你捡到了一件散发微光的古代遗物。","positive",4,{str:2,agi:1,int:2,luk:2,hp:5,mp:10,exp:30}],
+["冰雹袭击","突如其来的冰雹让你无处躲避。","negative",5,{str:0,agi:0,int:0,luk:0,hp:-8,mp:0,exp:2}],
+["钓鱼奇遇","在河边钓鱼时钓上了一条魔法鱼，散发奇异光芒。","positive",4,{str:0,agi:0,int:2,luk:0,hp:5,mp:10,exp:8}],
+["泥石流","山路崩塌，你差点被埋入泥石之中。","negative",4,{str:0,agi:-1,int:0,luk:0,hp:-20,mp:0,exp:10}],
+["祭坛献祭","你在古祭坛上献上了贡品，获得了神力加持。","positive",3,{str:3,agi:2,int:2,luk:0,hp:10,mp:5,exp:25}],
+["噩梦侵袭","夜里被噩梦惊醒，精神受到了冲击。","negative",6,{str:0,agi:0,int:-2,luk:0,hp:-3,mp:-10,exp:3}],
+["森林童子","一个森林童子送你一朵幸运花，好运即将到来。","positive",5,{str:0,agi:1,int:0,luk:1,hp:5,mp:0,exp:6}],
+["迷路","你在浓雾中迷失了方向，浪费了大量时间。","neutral",8,{str:0,agi:0,int:0,luk:0,hp:-2,mp:-2,exp:1}],
+["比武大会","你参加了一场比武大会并获得了优胜。","positive",3,{str:4,agi:2,int:1,luk:1,hp:-10,mp:-5,exp:35}],
+["诅咒遗迹","你不慎触碰了被诅咒的石碑，感到虚弱。","negative",3,{str:-2,agi:-2,int:-1,luk:-2,hp:-15,mp:-10,exp:12}],
+["月光沐浴","你在月光下沐浴，感受到了自然的力量。","positive",5,{str:0,agi:1,int:1,luk:0,hp:10,mp:15,exp:8}]
+];
+for(var _i=0;_i<_more.length;_i++){var _m=_more[_i]; DEFAULT_EVENTS.push({id:11+_i,title:_m[0],description:_m[1],category:_m[2],weight:_m[3],effects:_m[4],repeatable:true,group_id:null,is_branch:false,branch_options:null});}
+
+// 事件组事件(41-50)
+var _ge = [
+[41,"进入洞穴","你鼓起勇气踏入黑暗的洞穴深处。","neutral",5,{str:0,agi:0,int:0,luk:0,hp:-3,mp:0,exp:5},"cave_adventure"],
+[42,"洞穴中的谜题","洞穴深处刻着古老的符文，你需要解读它们。","positive",5,{str:0,agi:0,int:2,luk:0,hp:0,mp:0,exp:15},"cave_adventure"],
+[43,"洞穴守卫","一只沉睡的石像活了过来，挡住了你的去路！","negative",5,{str:0,agi:0,int:0,luk:0,hp:-12,mp:0,exp:12},"cave_adventure"],
+[44,"洞穴宝藏","你击败了守卫，发现了洞穴深处的古老宝藏。","positive",5,{str:2,agi:1,int:2,luk:3,hp:5,mp:5,exp:30},"cave_adventure"],
+[45,"试炼之门","一座巨大的石门出现在眼前，门上刻着古老的试炼符文。","neutral",5,{str:1,agi:0,int:0,luk:0,hp:0,mp:0,exp:8},"trial_path"],
+[46,"力量试炼","你需要用蛮力推开沉重的石柱。","negative",5,{str:2,agi:0,int:0,luk:0,hp:-10,mp:0,exp:15},"trial_path"],
+[47,"试炼通过","你完成了所有试炼，获得了力量的祝福。","positive",5,{str:3,agi:2,int:1,luk:1,hp:10,mp:10,exp:25},"trial_path"],
+[48,"林中迷雾","密林深处弥漫着奇异的迷雾，似乎隐藏着什么。","neutral",5,{str:0,agi:1,int:1,luk:0,hp:0,mp:0,exp:5},"forest_mystery"],
+[49,"精灵之泉","你发现了传说中的精灵之泉，泉水闪烁着微光。","positive",5,{str:0,agi:0,int:2,luk:1,hp:10,mp:15,exp:15},"forest_mystery"],
+[50,"森林守护者","古老的森林守护者现身，考验你的纯洁之心。","negative",5,{str:0,agi:1,int:3,luk:2,hp:-5,mp:-5,exp:20},"forest_mystery"]
+];
+for(var _j=0;_j<_ge.length;_j++){var _g=_ge[_j]; DEFAULT_EVENTS.push({id:_g[0],title:_g[1],description:_g[2],category:_g[3],weight:_g[4],effects:_g[5],repeatable:false,group_id:_g[6],is_branch:false,branch_options:null});}
+
+// 分支事件
+DEFAULT_EVENTS.push({id:51,title:"命运分岔",description:"你来到一个分岔路口，前方有两条截然不同的道路。",category:"neutral",weight:3,effects:{},repeatable:false,group_id:null,is_branch:true,branch_options:[{label:"探索洞穴",desc:"走向幽暗的洞穴，传说中隐藏着宝藏",target_group_id:"cave_adventure",requirements:{},icon:"🕳️"},{label:"接受试炼",desc:"走向光辉的试炼场，接受力量的考验",target_group_id:"trial_path",requirements:{str:5},icon:"⚔️"},{label:"步入森林",desc:"走进神秘的古老森林",target_group_id:"forest_mystery",requirements:{},icon:"🌲"}]});
+DEFAULT_EVENTS.push({id:52,title:"再遇分岔",description:"又一次面临抉择，这次的选择将改变命运。",category:"neutral",weight:2,effects:{},repeatable:false,group_id:null,is_branch:true,branch_options:[{label:"独自前行",desc:"不借助任何外力完成冒险",target_group_id:"trial_path",requirements:{},icon:"🚶"},{label:"寻求帮助",desc:"请求附近村民的帮助",target_group_id:"forest_mystery",requirements:{int:8},icon:"🤝"}]});
+
+var DEFAULT_GROUPS = {event_groups:[{id:"cave_adventure",name:"洞穴探险",description:"在幽暗的洞穴中寻找传说宝藏",event_ids:[41,42,43,44]},{id:"trial_path",name:"试炼之路",description:"穿越充满挑战的古老试炼场",event_ids:[45,46,47]},{id:"forest_mystery",name:"森林秘境",description:"深入被遗忘的古老森林",event_ids:[48,49,50]}]};
+
+// ==================== 数据持久化 ====================
+function LS(k,def){try{var v=localStorage.getItem('tg_'+k);return v?JSON.parse(v):def;}catch(e){return def;}}
+function LSset(k,v){try{localStorage.setItem('tg_'+k,JSON.stringify(v));}catch(e){}}
+
+function loadData(){
+  var cfg = LS('config', JSON.parse(JSON.stringify(DEFAULT_CONFIG)));
+  var comp = LS('companions', JSON.parse(JSON.stringify(DEFAULT_COMPANIONS)));
+  var evts = LS('events', JSON.parse(JSON.stringify(DEFAULT_EVENTS)));
+  var grps = LS('groups', JSON.parse(JSON.stringify(DEFAULT_GROUPS)));
+  var save = LS('save', null);
+  return {config:cfg, companions:comp, events:evts, groups:grps, save:save};
+}
+
+// ==================== 游戏引擎 ====================
+var Game = {
+  data: null,
+  state: null,
+  timer: null,
+  intervals: {1:1000,2:500},
+
+  init: function(){
+    this.data = loadData();
+    if(this.data.save){
+      this.state = this.data.save;
+    } else {
+      this.newGame();
+    }
+    this.renderAll();
+  },
+
+  newGame: function(){
+    var cfg = this.data.config;
+    var attrs={}, resources={}, maxR={};
+    cfg.attributes.forEach(function(a){attrs[a.id]=a.default;});
+    cfg.resources.forEach(function(r){resources[r.id]=r.default; maxR[r.id]=r.max;});
+    this.state = {
+      running:false, speed:1, day:0, level:1, exp:0,
+      name:cfg.name, attributes:attrs, resources:resources, max_resources:maxR,
+      companions:[], event_log:[], summary:[],
+      total_events:0, total_pos:0, total_neg:0, total_neu:0,
+      dead:false, active_group:null, completed_groups:[], excluded_groups:[],
+      one_time_events_used:[], pending_branch:null, save_count:0
+    };
+    this.save();
+  },
+
+  save: function(){ this.data.save = this.state; LSset('save',this.state); },
+  saveCheck: function(){ this.state.save_count++; if(this.state.save_count>=5){this.save();this.state.save_count=0;} },
+
+  // 开始/暂停/重置
+  toggle: function(){ if(this.state.dead||this.state.pending_branch)return; if(this.state.running)this.pause();else this.start(); },
+  start: function(){ this.state.running=true; this.save(); this.startTimer(); this.renderAll(); },
+  pause: function(){ this.state.running=false; this.stopTimer(); this.save(); this.renderAll(); },
+  reset: function(){
+    this.stopTimer();
+    document.getElementById('branch-overlay').style.display='none';
+    document.getElementById('game-over-overlay').style.display='none';
+    this.newGame(); this.renderAll();
+  },
+  setSpeed: function(s){ this.state.speed=s; this.renderAll(); if(this.state.running){this.stopTimer();this.startTimer();} },
+
+  // 计时器
+  startTimer: function(){ this.stopTimer(); var self=this; this.timer=setInterval(function(){self.poll();}, this.intervals[this.state.speed]||1000); },
+  stopTimer: function(){ if(this.timer){clearInterval(this.timer);this.timer=null;} },
+
+  // ====== 核心引擎 ======
+  poll: function(){
+    if(!this.state.running||this.state.dead||this.state.pending_branch){this.stopTimer();return;}
+    var result = this.generateEvent();
+    if(result.status==='branch_waiting'){ this.stopTimer(); this.renderAll(); this.showBranch(); }
+    else if(result.status==='empty'){ this.stopTimer(); alert('事件池已空'); }
+    else if(result.status==='dead'){ this.stopTimer(); this.renderAll(); this.showGameOver(); }
+    else { this.renderAll(); }
+  },
+
+  generateEvent: function(){
+    var st = this.state, dt = this.data;
+    if(st.dead) return {status:'dead'};
+
+    // 分支待选
+    if(st.pending_branch){ st.running=false; this.save(); return {status:'branch_waiting'}; }
+
+    // 事件组进行中
+    if(st.active_group){
+      var grp = this.findGroup(st.active_group.id);
+      if(grp && st.active_group.index < grp.event_ids.length){
+        var ev = this.findEvent(grp.event_ids[st.active_group.index]);
+        if(ev) return this.triggerEvent(ev, true);
+      }
+      st.completed_groups.push(st.active_group.id); st.active_group=null;
+    }
+
+    // 构建随机池
+    var pool = this.buildPool();
+    if(pool.length===0) return {status:'empty'};
+
+    // 加权选择
+    var luk = st.attributes.luk||5, bias = luk>5?1+(luk-5)*0.02:(luk<5?1-(5-luk)*0.02:1);
+    var wgt=[], tw=0;
+    pool.forEach(function(ev){
+      var w = ev.weight||10;
+      if(ev.category==='positive') w*=bias; else if(ev.category==='negative') w/=bias;
+      w = Math.max(1,w); wgt.push({ev:ev,w:w}); tw+=w;
+    });
+    var rnd=Math.random()*tw, cum=0, chosen=pool[0];
+    for(var i=0;i<wgt.length;i++){cum+=wgt[i].w; if(rnd<=cum){chosen=wgt[i].ev;break;}}
+    return this.triggerEvent(chosen);
+  },
+
+  buildPool: function(){
+    var pool=[], st=this.state, self=this;
+    this.data.events.forEach(function(ev){
+      var gid=ev.group_id;
+      if(gid){
+        if(st.completed_groups.indexOf(gid)>=0) return;
+        if(st.excluded_groups.indexOf(gid)>=0) return;
+        if(st.active_group && gid===st.active_group.id) return;
+        var grp=self.findGroup(gid);
+        if(grp && grp.event_ids.length>0 && grp.event_ids[0]!==ev.id) return;
+      }
+      if(!ev.repeatable && st.one_time_events_used.indexOf(ev.id)>=0) return;
+      // 分支事件：如果所有目标组都不可用，排除
+      if(ev.is_branch && ev.branch_options){
+        var allDead=true;
+        for(var i=0;i<ev.branch_options.length;i++){
+          var tgid=ev.branch_options[i].target_group_id;
+          if(tgid){
+            var grp=self.findGroup(tgid);
+            if(grp && st.completed_groups.indexOf(tgid)<0 && st.excluded_groups.indexOf(tgid)<0){ allDead=false; break; }
+          }
+        }
+        if(allDead) return;
+      }
+      pool.push(ev);
+    });
+    return pool;
+  },
+
+  triggerEvent: function(ev, isGroupStep){
+    var st = this.state;
+    // 分支事件
+    if(ev.is_branch){ st.pending_branch=ev; st.running=false; this.markOneTime(ev); this.save(); return {status:'branch_waiting'}; }
+
+    // 事件组入口
+    var gid = ev.group_id;
+    if(gid && !isGroupStep){
+      var grp = this.findGroup(gid);
+      if(grp && grp.event_ids.length>0 && grp.event_ids[0]===ev.id){
+        st.active_group = {id:gid, index:1};
+        this.markOneTime(ev);
+        st.day++;
+        this.recordEvent(ev, this.applyEvent(ev));
+        this.checkGroupEnd();
+        this.saveCheck();
+        this.checkDead();
+        return {status:'ok'};
+      }
+    }
+
+    // 普通事件
+    this.recordEvent(ev, this.applyEvent(ev));
+    if(isGroupStep && st.active_group) st.active_group.index++;
+    this.markOneTime(ev);
+    this.checkGroupEnd();
+    this.saveCheck();
+    if(!isGroupStep) st.day++;
+    this.checkDead();
+    return {status:'ok'};
+  },
+
+  chooseBranch: function(idx){
+    try{
+    var pb = this.state.pending_branch;
+    if(!pb){ alert('错误：无待选分支，请刷新页面'); return {status:'error',msg:'无分支'}; }
+    var opts = pb.branch_options||[];
+    if(idx<0||idx>=opts.length){ alert('错误：无效选项'); return {status:'error',msg:'无效选项'}; }
+    var chosen=opts[idx];
+    // 验证条件
+    var reqs=chosen.requirements||{};
+    var reqKeys=Object.keys(reqs);
+    for(var j=0;j<reqKeys.length;j++){ var k=reqKeys[j]; if((this.state.attributes[k]||0)<reqs[k]){ alert('不满足条件：需要 '+this.getAttrLabel(k)+'>='+reqs[k]); return {status:'error',msg:'条件不足'}; }}
+    // 检查目标组
+    var grp=this.findGroup(chosen.target_group_id);
+    if(grp && (this.state.completed_groups.indexOf(grp.id)>=0 || this.state.excluded_groups.indexOf(grp.id)>=0)){
+      alert('该事件组已完成或已被排除'); return {status:'error',msg:'组不可用'};
+    }
+    this.state.day++;
+    // 记录选择
+    this.state.event_log.push({title:pb.title||'分支事件',description:'你选择了：'+chosen.label+'。'+(chosen.desc||''),category:'neutral',day:this.state.day,effect_texts:[]});
+    this.state.total_events++; this.state.total_neu++;
+    // 排除其他
+    opts.forEach(function(o){
+      var tg=o.target_group_id;
+      if(tg && tg!==chosen.target_group_id && this.state.excluded_groups.indexOf(tg)<0) this.state.excluded_groups.push(tg);
+    }.bind(this));
+    // 启动事件组
+    var tgid=chosen.target_group_id;
+    if(tgid){
+      var grp2=this.findGroup(tgid);
+      if(grp2 && grp2.event_ids.length>0){
+        this.state.active_group={id:tgid,index:0};
+        var fst=this.findEvent(grp2.event_ids[0]);
+        if(fst){ this.recordEvent(fst, this.applyEvent(fst)); this.markOneTime(fst); this.state.active_group.index=1; }
+        this.checkGroupEnd();
+        this.checkDead();
+        if(this.state.dead){ document.getElementById('branch-overlay').style.display='none'; this.renderAll(); this.showGameOver(); return {status:'dead'}; }
+      }
+    }
+    this.state.pending_branch=null;
+    this.checkDead();
+    if(this.state.dead){ document.getElementById('branch-overlay').style.display='none'; this.state.running=false; this.renderAll(); this.showGameOver(); return {status:'dead'}; }
+    this.state.running=true;
+    this.saveCheck(); this.startTimer(); this.renderAll();
+    document.getElementById('branch-overlay').style.display='none';
+    return {status:'ok'};
+    }catch(e){ document.getElementById('branch-overlay').style.display='none'; this.state.pending_branch=null; this.state.running=false; alert('错误: '+e.message); console.error(e); return {status:'error',msg:e.message}; }
+  },
+
+  recordEvent: function(ev, effects){
+    var st=this.state, evTitle=ev.title||'事件'; st.total_events++;
+    var cat=ev.category||'neutral';
+    if(cat==='positive') st.total_pos++; else if(cat==='negative') st.total_neg++; else st.total_neu++;
+    var txts=[];
+    effects.forEach(function(e){
+      var cl=e.diff>0?'eff-pos':(e.diff<0?'eff-neg':'eff-exp');
+      if(e.id==='exp')cl='eff-exp';
+      txts.push({label:e.label,diff:e.diff,icon:e.icon,cls:cl});
+      var kl=e.diff>0?'pos':(e.diff<0?'neg':'neu'); if(e.id==='exp')kl='pos';
+      var oldV=e.old_val!==undefined?e.old_val:'??';
+      var newV=oldV!=='??'?oldV+e.diff:'??';
+      var arrow=oldV!=='??'?' ('+oldV+'->'+newV+')':'';
+      var prefix=e.target?'['+e.target+'] ':'';
+      if(e.id==='companion'){
+        st.summary.push({title:evTitle, text:prefix+'加入队伍', klass:'pos'});
+      }else{
+        st.summary.push({title:evTitle, text:prefix+(e.icon||'')+' '+(e.diff>0?'+'+e.diff:e.diff)+' '+e.label+arrow, klass:kl});
+      }
+    });
+    st.event_log.push({title:evTitle,description:ev.description||'',category:cat,day:st.day,effect_texts:txts});
+    if(st.event_log.length>200)st.event_log=st.event_log.slice(-150);
+    if(st.summary.length>200)st.summary=st.summary.slice(-150);
+  },
+
+  applyEvent: function(ev){
+    var eff=JSON.parse(JSON.stringify(ev.effects||{})), applied=[], st=this.state, cfg=this.data.config;
+    st.companions.forEach(function(c){var e=c.entity.effects||{}; for(var k in e){if(k in eff&&e[k]!==0)eff[k]=(eff[k]||0)+e[k];}});
+    for(var k in eff){
+      var d=eff[k]; if(d===0)continue;
+      if(k==='exp'){var oldExp=st.exp; st.exp+=d; this.checkLevelUp(); applied.push({id:'exp',label:'经验值',icon:'*',diff:d,old_val:oldExp});}
+      else if(k in st.attributes){var oldV=st.attributes[k]; st.attributes[k]=Math.max(this.getAttrMin(k),Math.min(this.getAttrMax(k),oldV+d)); applied.push({id:k,label:this.getAttrLabel(k),icon:this.getAttrIcon(k),diff:d,old_val:oldV});}
+      else if(k in st.resources){var oldR=st.resources[k],mv=st.max_resources[k]||100; st.resources[k]=Math.max(0,Math.min(mv,oldR+d)); applied.push({id:k,label:this.getResLabel(k),icon:this.getResIcon(k),diff:d,old_val:oldR});}
+    }
+    // 伙伴效果
+    var compEffs=ev.companion_effects||[];
+    compEffs.forEach(function(ce){
+      var comp=st.companions.find(function(c){return c.entity.id===ce.companion_id;});
+      if(!comp) return;
+      for(var k in ce.effects||{}){
+        var d=ce.effects[k]; if(d===0) continue;
+        if(k in st.attributes){
+          var oldV=comp.entity.attributes[k]||0;
+          if(!oldV){var da=cfg.attributes.find(function(a){return a.id===k;}); oldV=da?da.default||0:0;}
+          comp.entity.attributes[k]=Math.max(this.getAttrMin(k),Math.min(this.getAttrMax(k),oldV+d));
+          applied.push({id:k,label:this.getAttrLabel(k),icon:this.getAttrIcon(k),diff:d,old_val:oldV,target:comp.entity.name});
+        }else if(k in st.resources){
+          var oldR=comp.entity.resources[k]||0;
+          comp.entity.resources[k]=Math.max(0,Math.min(oldR+d,200));
+          if(k===this.data.config.resources[0].id) comp.entity.cur_hp=comp.entity.resources[k];
+          applied.push({id:k,label:this.getResLabel(k),icon:this.getResIcon(k),diff:d,old_val:oldR,target:comp.entity.name});
+        }
+      }
+    }.bind(this));
+    // 奖励伙伴
+    if(ev.reward_companion){
+      var got=this._giveCompanion(ev.reward_companion);
+      if(got) applied.push({id:'companion',label:'获得伙伴',icon:'',diff:1,old_val:0,target:got.entity.name});
+    }
+    return applied;
+  },
+  _giveCompanion: function(cid){
+    var tmpl=this.data.companions.companions.find(function(c){return c.id===cid;});
+    if(!tmpl) return null;
+    if(this.state.companions.some(function(x){return x.entity.id===cid;})) return null;
+    var comp=JSON.parse(JSON.stringify(tmpl));
+    comp.cur_hp=(tmpl.resources||{})[this.data.config.resources[0].id]||50;
+    var effs=comp.effects||{};
+    this.data.config.attributes.forEach(function(a){if(!(a.id in effs))effs[a.id]=0;});
+    this.data.config.resources.forEach(function(r){if(!(r.id in effs))effs[r.id]=0;});
+    if(!('exp' in effs))effs.exp=0;
+    comp.effects=effs;
+    this.state.companions.push({entity:comp});
+    return {entity:comp};
+  },
+
+  checkLevelUp: function(){
+    var st=this.state, cfg=this.data.config;
+    while(true){
+      var need = this.computeExp(st.level); if(st.exp<need)break;
+      st.exp-=need; st.level++;
+      var hpG=cfg.level_up_hp_gain||20, mpG=cfg.level_up_mp_gain||10, aG=cfg.level_up_attr_gain||1;
+      var rids=cfg.resources.map(function(r){return r.id;});
+      rids.forEach(function(rid,i){if(rid in st.resources){var g=i===0?hpG:(i===1?mpG:0);if(g){st.resources[rid]+=g; st.max_resources[rid]=(st.max_resources[rid]||100)+g;}}});
+      for(var a in st.attributes)st.attributes[a]+=aG;
+    }
+  },
+  computeExp: function(lv){ try{return eval(this.data.config.level_up_exp_formula.replace(/level/g,lv));}catch(e){return lv*100;} },
+  checkGroupEnd: function(){
+    var ag=this.state.active_group; if(!ag)return;
+    var grp=this.findGroup(ag.id);
+    if(!grp || ag.index >= grp.event_ids.length){this.state.completed_groups.push(ag.id);this.state.active_group=null;}
+  },
+  markOneTime: function(ev){ if(!ev.repeatable && this.state.one_time_events_used.indexOf(ev.id)<0)this.state.one_time_events_used.push(ev.id); },
+  checkDead: function(){
+    var rid=this.data.config.resources[0].id;
+    if((this.state.resources[rid]||100)<=0){this.state.dead=true;this.state.running=false;this.save();}
+  },
+
+  // 查找辅助
+  findGroup: function(id){ var gs=this.data.groups.event_groups||[]; for(var i=0;i<gs.length;i++)if(gs[i].id===id)return gs[i]; return null; },
+  findEvent: function(id){ var es=this.data.events; for(var i=0;i<es.length;i++)if(es[i].id===id)return es[i]; return null; },
+  getAttrLabel: function(k){ var as=this.data.config.attributes; for(var i=0;i<as.length;i++)if(as[i].id===k)return as[i].label; return k; },
+  getAttrIcon: function(k){ var as=this.data.config.attributes; for(var i=0;i<as.length;i++)if(as[i].id===k)return as[i].icon; return ''; },
+  getAttrMin: function(k){ var as=this.data.config.attributes; for(var i=0;i<as.length;i++)if(as[i].id===k)return as[i].min||0; return 0; },
+  getAttrMax: function(k){ var as=this.data.config.attributes; for(var i=0;i<as.length;i++)if(as[i].id===k)return as[i].max||999; return 999; },
+  getResLabel: function(k){ var rs=this.data.config.resources; for(var i=0;i<rs.length;i++)if(rs[i].id===k)return rs[i].label; return k; },
+  getResIcon: function(k){ var rs=this.data.config.resources; for(var i=0;i<rs.length;i++)if(rs[i].id===k)return rs[i].icon; return ''; },
+
+  // ====== 渲染 ======
+  renderAll: function(){
+    var st=this.state, cfg=this.data.config;
+    document.getElementById('char-name').value=st.name;
+    document.getElementById('char-day').textContent='第 '+st.day+' 天';
+    document.getElementById('char-level').textContent='Lv.'+st.level;
+    document.getElementById('char-exp').textContent='EXP: '+st.exp+'/'+this.computeExp(st.level);
+    this.renderRes(); this.renderAttr(); this.renderComp(); this.renderSummary(); this.renderEvents(); this.renderCtrl(); this.renderGroupProg();
+  },
+  renderRes: function(){
+    var h='', st=this.state, rs=this.data.config.resources, grads=['#f87171,#4ade80','#60a5fa,#818cf8','#fbbf24,#f59e0b','#a78bfa,#7c3aed'];
+    rs.forEach(function(r,i){
+      var cur=st.resources[r.id]||0, max=r.max, pct=max>0?Math.max(0,Math.min(100,cur/max*100)):0;
+      var low=st.running&&cur<max*0.3;
+      h+='<div class="resource-bar-wrap"><span class="icon">'+r.icon+'</span><div class="bar-bg"><div class="bar-fill'+(low?' low':'')+'" style="width:'+pct+'%;background:linear-gradient(90deg,'+grads[i%grads.length]+')"></div></div><span class="bar-text">'+cur+'/'+max+'</span></div>';
+    });
+    document.getElementById('resources-display').innerHTML=h;
+  },
+  renderAttr: function(){
+    var h='', st=this.state;
+    this.data.config.attributes.forEach(function(a){var v=st.attributes[a.id]||a.default; h+='<div class="attr-display">'+a.icon+' '+a.label+': '+v+'</div>';});
+    document.getElementById('attributes-display').innerHTML=h;
+  },
+  renderComp: function(){
+    var c=document.getElementById('companion-list');
+    if(!this.state.companions||this.state.companions.length===0){c.innerHTML='<div class="empty-hint">暂无伙伴</div>';return;}
+    var h='', mrid=this.data.config.resources[0].id, self=this;
+    this.state.companions.forEach(function(cp,i){
+      var maxH=(cp.entity.resources&&cp.entity.resources[mrid])||60, curH=cp.entity.resources&&cp.entity.resources[mrid]!==undefined?cp.entity.resources[mrid]:maxH, pct=Math.max(0,Math.min(100,curH/maxH*100));
+      var attrs='';
+      self.data.config.attributes.forEach(function(a){ attrs+='<span class="c-attr">'+a.icon+' '+(cp.entity.attributes&&cp.entity.attributes[a.id]!==undefined?cp.entity.attributes[a.id]:'?')+'</span>'; });
+      h+='<div class="companion-card"><span class="c-icon">'+cp.entity.icon+'</span><div class="c-info"><div class="c-name">'+cp.entity.name+'</div><div class="c-desc">'+(cp.entity.description||'')+'</div><div class="c-hp-bar"><div class="c-hp-fill" style="width:'+pct+'%"></div></div><div class="c-attrs">'+attrs+'</div></div><button class="comp-remove" onclick="Game.removeCompanion('+i+')" title="移出队伍">X</button></div>';
+    });
+    c.innerHTML=h;
+  },
+  renderSummary: function(){
+    var c=document.getElementById('summary-list');
+    if(!this.state.summary||this.state.summary.length===0){c.innerHTML='<div class="empty-hint">暂无</div>';return;}
+    var its=this.state.summary.slice(-20), h='', lastTitle='';
+    its.forEach(function(s){
+      if(s.title && s.title!==lastTitle){
+        h+='<div class="summary-title">'+s.title+'</div>';
+        lastTitle=s.title;
+      }
+      h+='<div class="summary-item"><span class="s-'+s.klass+'">'+s.text+'</span></div>';
+    });
+    c.innerHTML=h;
+    c.scrollTop=c.scrollHeight;
+  },
+  renderEvents: function(){
+    var lc=document.getElementById('event-log'), ph=document.getElementById('event-placeholder');
+    if(!this.state.event_log||this.state.event_log.length===0){ph.style.display='flex';return;}
+    ph.style.display='none'; var h='';
+    this.state.event_log.slice().reverse().forEach(function(ev){
+      var cl=ev.category==='positive'?'pos':(ev.category==='negative'?'neg':'neu');
+      var cll=ev.category==='positive'?'正面':(ev.category==='negative'?'负面':'中立');
+      h+='<div class="event-entry '+ev.category+'"><div class="e-header"><span class="e-cat '+cl+'">'+cll+'</span><span class="e-time">Day '+ev.day+'</span><span class="e-title">'+ev.title+'</span></div><div class="e-desc">'+ev.description+'</div>';
+      if(ev.effect_texts&&ev.effect_texts.length>0){h+='<div class="e-effects">'; ev.effect_texts.forEach(function(e){h+='<span class="'+e.cls+'">'+(e.icon||'')+' '+e.label+': '+(e.diff>0?'+'+e.diff:e.diff)+'</span>';}); h+='</div>';}
+      h+='</div>';
+    });
+    lc.innerHTML=h+'<div id="event-placeholder"></div>';
+    document.getElementById('event-stats').textContent='总计 '+this.state.total_events+' 次 | +'+this.state.total_pos+' | -'+this.state.total_neg+' | ~'+this.state.total_neu;
+  },
+  renderCtrl: function(){
+    var b=document.getElementById('btn-start'), sp=document.querySelectorAll('.speed-btn');
+    if(this.state.dead){b.textContent='已阵亡';b.style.background='#7f1d1d';b.style.color='';return;}
+    if(this.state.pending_branch){b.textContent='分支选择中...';b.style.background='#f0c040';b.style.color='#0f111a';return;}
+    b.textContent=this.state.running?'暂停':'开始';b.style.background='';b.style.color='';
+    sp.forEach(function(s){s.classList.toggle('selected', parseInt(s.dataset.speed)===this.state.speed);}.bind(this));
+  },
+  renderGroupProg: function(){
+    var gp=document.getElementById('group-progress'), ag=this.state.active_group;
+    if(!ag){gp.style.display='none';return;}
+    var grp=this.findGroup(ag.id); if(!grp){gp.style.display='none';return;}
+    gp.style.display='flex';
+    document.getElementById('gp-name').textContent=grp.name;
+    document.getElementById('gp-text').textContent='['+ag.index+'/'+grp.event_ids.length+']';
+    document.getElementById('gp-bar-fill').style.width=(ag.index/grp.event_ids.length*100)+'%';
+  },
+  showBranch: function(){
+    var pb=this.state.pending_branch; if(!pb)return;
+    document.getElementById('branch-title').textContent='命运分岔: '+pb.title;
+    document.getElementById('branch-desc').textContent=pb.description;
+    var h='', self=this;
+    pb.branch_options.forEach(function(o,i){
+      var can=true, reqs=o.requirements||{};
+      var reqKeys=Object.keys(reqs);
+      for(var j=0;j<reqKeys.length;j++){ var k=reqKeys[j]; if((self.state.attributes[k]||0)<reqs[k]){can=false;break;} }
+      var grp=self.findGroup(o.target_group_id);
+      if(grp && (self.state.completed_groups.indexOf(grp.id)>=0 || self.state.excluded_groups.indexOf(grp.id)>=0)) can=false;
+      var cls=can?'branch-opt':'branch-opt locked';
+      var lbl=can?'[选择] '+o.label:'[锁] '+o.label;
+      var reqInfo=reqKeys.length>0?'需 '+reqKeys.map(function(k){return self.getAttrLabel(k)+'>='+reqs[k];}).join(', '):'无条件';
+      h+='<div class="'+cls+'" '+(can?'onclick="Game.chooseBranch('+i+')"':'')+'><span class="bo-icon">'+(o.icon||'')+'</span><div class="bo-info"><div class="bo-label">'+lbl+'</div><div class="bo-desc">'+o.desc+' ('+reqInfo+')</div><div class="bo-target">目标: '+(grp?grp.name:'[无]')+'</div></div></div>';
+    });
+    document.getElementById('branch-options').innerHTML=h;
+    document.getElementById('branch-overlay').style.display='flex';
+  },
+  showGameOver: function(){
+    var st=this.state;
+    document.getElementById('go-days').textContent=st.day;
+    document.getElementById('go-level').textContent=st.level;
+    document.getElementById('go-events').textContent=st.total_events;
+    document.getElementById('go-pos').textContent=st.total_pos;
+    document.getElementById('go-neg').textContent=st.total_neg;
+    document.getElementById('game-over-overlay').style.display='flex';
+  },
+  removeCompanion: function(i){
+    if(!confirm('确定移出 '+this.state.companions[i].entity.name+'？')) return;
+    this.state.companions.splice(i,1);
+    this.save();
+    this.renderAll();
+  }
+};
+
+// ==================== 编辑页 ====================
+var ESEL=new Set();
+function toggleEdit(){var p=document.getElementById('edit-panel');p.classList.toggle('show');if(p.classList.contains('show'))editLoadConfigUI();}
+function switchEditTab(n){
+  document.querySelectorAll('.edit-wrap .tab-btn').forEach(function(b){b.classList.remove('active');});
+  document.querySelectorAll('.edit-wrap .tab-content').forEach(function(c){c.classList.remove('active');});
+  document.querySelector('.edit-wrap .tab-btn[data-tab="'+n+'"]').classList.add('active');
+  document.getElementById('tab-'+n).classList.add('active');
+  if(n==='char')editLoadConfigUI();
+  else if(n==='companions')editLoadCompanionsUI();
+  else if(n==='events')editLoadEventsUI();
+  else if(n==='groups')editLoadGroupsUI();
+}
+function editToast(m,t){var e=document.getElementById('toast');e.textContent=m;e.className='toast '+(t||'ok')+' show';setTimeout(function(){e.classList.remove('show');},2000);}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+// 配置页
+function editLoadConfigUI(){
+  var c=Game.data.config;
+  document.getElementById('cfg-name').value=c.name;
+  document.getElementById('cfg-exp-fml').value=c.level_up_exp_formula;
+  document.getElementById('cfg-hp-gain').value=c.level_up_hp_gain;
+  document.getElementById('cfg-mp-gain').value=c.level_up_mp_gain;
+  document.getElementById('cfg-attr-gain').value=c.level_up_attr_gain;
+  editRenderRes(); editRenderAttr();
+}
+function editRenderRes(){
+  var rs=Game.data.config.resources, h='';
+  rs.forEach(function(r,i){h+='<div class="res-row row"><div class="wide"><label>名称</label><input value="'+esc(r.label)+'" onchange="Game.data.config.resources['+i+'].label=this.value"></div><div><label>ID</label><input value="'+r.id+'" readonly style="color:#666"></div><div><label>图标</label><input value="'+esc(r.icon)+'" onchange="Game.data.config.resources['+i+'].icon=this.value"></div><div class="narrow"><label>默认</label><input type="number" value="'+r.default+'" onchange="Game.data.config.resources['+i+'].default=+this.value"></div><div class="narrow"><label>最大</label><input type="number" value="'+r.max+'" onchange="Game.data.config.resources['+i+'].max=+this.value"></div><div class="narrow"><label>最小</label><input type="number" value="'+r.min+'" onchange="Game.data.config.resources['+i+'].min=+this.value"></div><div><button class="danger small" onclick="Game.data.config.resources.splice('+i+',1);editRenderRes()">X</button></div></div>';});
+  document.getElementById('res-list').innerHTML=h||'<div style="color:#555">暂无</div>';
+}
+function editRenderAttr(){
+  var as=Game.data.config.attributes, h='';
+  as.forEach(function(a,i){h+='<div class="attr-row row"><div class="wide"><label>名称</label><input value="'+esc(a.label)+'" onchange="Game.data.config.attributes['+i+'].label=this.value"></div><div><label>ID</label><input value="'+a.id+'" readonly style="color:#666"></div><div><label>图标</label><input value="'+esc(a.icon)+'" onchange="Game.data.config.attributes['+i+'].icon=this.value"></div><div class="narrow"><label>默认</label><input type="number" value="'+a.default+'" onchange="Game.data.config.attributes['+i+'].default=+this.value"></div><div class="narrow"><label>最小</label><input type="number" value="'+a.min+'" onchange="Game.data.config.attributes['+i+'].min=+this.value"></div><div class="narrow"><label>最大</label><input type="number" value="'+a.max+'" onchange="Game.data.config.attributes['+i+'].max=+this.value"></div><div><button class="danger small" onclick="Game.data.config.attributes.splice('+i+',1);editRenderAttr()">X</button></div></div>';});
+  document.getElementById('attr-list').innerHTML=h||'<div style="color:#555">暂无</div>';
+}
+function editAddRes(){Game.data.config.resources.push({id:'r'+Date.now(),label:'新资源',icon:'#',default:50,max:100,min:0});editRenderRes();}
+function editAddAttr(){Game.data.config.attributes.push({id:'a'+Date.now(),label:'新属性',icon:'#',default:10,min:1,max:999});editRenderAttr();}
+function editSaveConfig(){
+  var c=Game.data.config;
+  c.name=document.getElementById('cfg-name').value||'冒险者';
+  c.level_up_exp_formula=document.getElementById('cfg-exp-fml').value||'level*100';
+  c.level_up_hp_gain=+document.getElementById('cfg-hp-gain').value||20;
+  c.level_up_mp_gain=+document.getElementById('cfg-mp-gain').value||10;
+  c.level_up_attr_gain=+document.getElementById('cfg-attr-gain').value||1;
+  LSset('config',c); editToast('已保存');
+}
+
+// 伙伴页
+function editLoadCompanionsUI(){editRenderComps();}
+function editRenderComps(){
+  var cs=Game.data.companions.companions||[], h='', cfg=Game.data.config;
+  var rks=cfg.resources.map(function(r){return r.id;}), aks=cfg.attributes.map(function(a){return a.id;});
+  cs.forEach(function(c,i){
+    h+='<div class="companion-card-e"><div class="c-header"><input value="'+esc(c.name)+'" onchange="Game.data.companions.companions['+i+'].name=this.value" style="width:150px"><div><input value="'+esc(c.icon)+'" onchange="Game.data.companions.companions['+i+'].icon=this.value" style="width:40px;text-align:center"> <button class="danger small" onclick="Game.data.companions.companions.splice('+i+',1);editRenderComps()">删</button></div></div><div class="row"><div class="wide"><label>描述</label><input value="'+esc(c.description||'')+'" onchange="Game.data.companions.companions['+i+'].description=this.value"></div>'+rks.map(function(rid){var r=cfg.resources.find(function(x){return x.id===rid;})||{};return'<div class="narrow"><label>'+(r.icon||'')+' '+(r.label||rid)+'</label><input type="number" value="'+((c.resources||{})[rid]||0)+'" onchange="var o=Game.data.companions.companions['+i+'];if(!o.resources)o.resources={};o.resources[\''+rid+'\']=+this.value"></div>';}).join('')+'</div><div class="row"><label style="display:block;width:100%;color:#888;font-size:0.78em">属性</label>'+aks.map(function(aid){var a=cfg.attributes.find(function(x){return x.id===aid;})||{};return'<div class="narrow"><label>'+(a.icon||'')+' '+(a.label||aid)+'</label><input type="number" value="'+((c.attributes||{})[aid]||0)+'" onchange="var o=Game.data.companions.companions['+i+'];if(!o.attributes)o.attributes={};o.attributes[\''+aid+'\']=+this.value"></div>';}).join('')+'</div><div class="row" style="margin-bottom:0"><label style="display:block;width:100%;color:#f0c040;font-size:0.78em">事件影响</label>'+aks.map(function(aid){var a=cfg.attributes.find(function(x){return x.id===aid;})||{};return'<div class="narrow"><label>'+(a.icon||'')+' '+(a.label||aid)+'</label><input type="number" value="'+((c.effects||{})[aid]||0)+'" onchange="var o=Game.data.companions.companions['+i+'];if(!o.effects)o.effects={};o.effects[\''+aid+'\']=+this.value"></div>';}).join('')+rks.map(function(rid){var r=cfg.resources.find(function(x){return x.id===rid;})||{};return'<div class="narrow"><label>'+(r.icon||'')+' '+(r.label||rid)+'</label><input type="number" value="'+((c.effects||{})[rid]||0)+'" onchange="var o=Game.data.companions.companions['+i+'];if(!o.effects)o.effects={};o.effects[\''+rid+'\']=+this.value"></div>';}).join('')+'<div class="narrow"><label>EXP</label><input type="number" value="'+((c.effects||{}).exp||0)+'" onchange="var o=Game.data.companions.companions['+i+'];if(!o.effects)o.effects={};o.effects.exp=+this.value"></div></div></div>';
+  });
+  document.getElementById('comp-list').innerHTML=h||'<div style="color:#555">暂无</div>';
+}
+function editAddCompanion(){
+  if(!Game.data.companions)Game.data.companions={companions:[]};
+  if(!Game.data.companions.companions)Game.data.companions.companions=[];
+  var c={id:'c'+Date.now(),name:'新伙伴',icon:'#',description:'',attributes:{},resources:{},effects:{}};
+  Game.data.config.attributes.forEach(function(a){c.attributes[a.id]=5;c.effects[a.id]=0;});
+  Game.data.config.resources.forEach(function(r){c.resources[r.id]=Math.floor(r.max/2);c.effects[r.id]=0;});
+  c.effects.exp=0; Game.data.companions.companions.push(c); editRenderComps();
+}
+function editSaveCompanions(){LSset('companions',Game.data.companions); editToast('已保存');}
+
+// 事件页
+function editLoadEventsUI(){editRenderEvents(1);}
+function editGetFiltered(){
+  var s=(document.getElementById('ev-search')?.value||'').toLowerCase();
+  var f=document.getElementById('ev-filter')?.value||'all';
+  return Game.data.events.filter(function(ev){
+    if(f==='branch'&&!ev.is_branch)return false;
+    if(f==='group'&&!ev.group_id)return false;
+    if(f!=='all'&&f!=='branch'&&f!=='group'&&ev.category!==f)return false;
+    if(s&&!ev.title.toLowerCase().includes(s))return false;
+    return true;
+  });
+}
+function editGroupName(gid){var g=Game.data.groups.event_groups.find(function(x){return x.id===gid;});return g?g.name:gid;}
+function editRenderEvents(pn){
+  var flt=editGetFiltered();
+  document.getElementById('ev-count').textContent='共 '+flt.length+' 个';
+  var pp=20, tp=Math.max(1,Math.ceil(flt.length/pp)); if(pn>tp)pn=tp;
+  var st=(pn-1)*pp, pg=flt.slice(st,st+pp), h='';
+  pg.forEach(function(ev){
+    var oi=Game.data.events.indexOf(ev), effs=[];
+    for(var k in ev.effects||{}){var v=ev.effects[k];if(v!==0)effs.push(editLabel(k)+':'+(v>0?'+'+v:v));}
+    var rpt=ev.repeatable!==false;
+    h+='<tr><td><input type="checkbox" data-idx="'+oi+'" '+(ESEL.has(oi)?'checked':'')+' onchange="editToggleSel('+oi+',this.checked)"></td><td>'+ev.id+'</td><td class="editable" onclick="editStartEdit(event,'+oi+',\'title\')">'+esc(ev.title)+'</td><td class="editable" onclick="editStartEdit(event,'+oi+',\'description\')">'+esc(ev.description||'')+'</td><td class="editable" onclick="editStartEdit(event,'+oi+',\'category\')">'+(ev.category||'neutral')+'</td><td class="editable" onclick="editStartEdit(event,'+oi+',\'weight\')">'+(ev.weight||10)+'</td><td><span class="rpt-'+(rpt?'true':'false')+'" onclick="editToggleRpt('+oi+')">'+(rpt?'V':'X')+'</span></td><td>'+(ev.group_id?'<span style="color:#f0c040">'+editGroupName(ev.group_id)+'</span>':'-')+(ev.is_branch?' <span style="color:#a78bfa">[分支]</span>':'')+'</td><td>'+effs.join(',')+'</td><td><button class="small" onclick="editEventEffs('+oi+')">效果</button> '+(ev.is_branch?'<button class="small" style="background:#3a2040;color:#a78bfa" onclick="editBranchOpts('+oi+')">分支</button> ':'')+'<button class="danger small" onclick="Game.data.events.splice('+oi+',1);ESEL.delete('+oi+');editRenderEvents('+pn+')">删</button></td></tr>';
+  });
+  document.getElementById('ev-tbody').innerHTML=h;
+  var ph='<span style="font-size:0.82em;color:#777;margin-right:8px">第'+pn+'/'+tp+'页</span>';
+  if(pn>1)ph+='<button onclick="editRenderEvents(1)">&laquo;</button><button onclick="editRenderEvents('+(pn-1)+')">&lsaquo;</button>';
+  for(var p=Math.max(1,pn-3);p<=Math.min(tp,pn+3);p++)ph+='<button class="'+(p===pn?'current':'')+'" onclick="editRenderEvents('+p+')">'+p+'</button>';
+  if(pn<tp)ph+='<button onclick="editRenderEvents('+(pn+1)+')">&rsaquo;</button><button onclick="editRenderEvents('+tp+')">&raquo;</button>';
+  document.getElementById('ev-pagination').innerHTML=ph;
+}
+function editLabel(id){
+  if(!Game.data.config)return id;
+  var a=Game.data.config.attributes.find(function(x){return x.id===id;});if(a)return a.label;
+  var r=Game.data.config.resources.find(function(x){return x.id===id;});if(r)return r.label;
+  if(id==='exp')return 'EXP';return id;
+}
+function editToggleRpt(idx){var ev=Game.data.events[idx];ev.repeatable=!(ev.repeatable!==false);editRenderEvents(editCurPage());}
+function editCurPage(){var c=document.querySelector('#ev-pagination .current');return c?parseInt(c.textContent):1;}
+function editToggleSel(idx,c){if(c)ESEL.add(idx);else ESEL.delete(idx);}
+function editToggleAll(){{var c=document.getElementById('ev-select-all').checked,flt=editGetFiltered();if(c)flt.forEach(function(e){ESEL.add(Game.data.events.indexOf(e));});else flt.forEach(function(e){ESEL.delete(Game.data.events.indexOf(e));});}editRenderEvents(editCurPage());}
+function editDelSelected(){if(ESEL.size===0){editToast('未选中','err');return;}if(!confirm('确定删除?'))return;var xs=Array.from(ESEL).sort(function(a,b){return b-a;});xs.forEach(function(i){Game.data.events.splice(i,1);});ESEL.clear();editRenderEvents(1);}
+function editAddEvent(){var m=Game.data.events.reduce(function(x,e){return Math.max(x,e.id||0);},0);Game.data.events.push({id:m+1,title:'新事件',description:'',category:'neutral',weight:10,effects:{},repeatable:true,group_id:null,is_branch:false,branch_options:null});editRenderEvents(editCurPage());}
+function editStartEdit(e,idx,field){
+  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  var td=e.target;while(td&&td.tagName!=='TD')td=td.parentElement;if(!td)return;
+  td.classList.add('editing');var val=Game.data.events[idx][field]||'';
+  if(field==='category'){td.innerHTML='<select onblur="editEndEdit(this,\''+idx+'\',\''+field+'\')"><option value="positive" '+(val==='positive'?'selected':'')+'>positive</option><option value="negative" '+(val==='negative'?'selected':'')+'>negative</option><option value="neutral" '+(val==='neutral'?'selected':'')+'>neutral</option></select>';setTimeout(function(){td.querySelector('select')?.focus();},0);}
+  else if(field==='weight'){td.innerHTML='<input type="number" value="'+val+'" onblur="editEndEdit(this,\''+idx+'\',\''+field+'\')">';setTimeout(function(){td.querySelector('input')?.focus();},0);}
+  else{td.innerHTML='<input value="'+esc(val)+'" onblur="editEndEdit(this,\''+idx+'\',\''+field+'\')">';setTimeout(function(){td.querySelector('input')?.focus();},0);}
+}
+function editEndEdit(el,idx,field){var v=el.value;if(field==='weight')v=parseInt(v)||10;Game.data.events[idx][field]=v;editRenderEvents(editCurPage());}
+
+function editEventEffs(idx){
+  var ev=Game.data.events[idx], cfg=Game.data.config;
+  if(!ev.effects)ev.effects={}; if(!ev.companion_effects)ev.companion_effects=[];
+  if(ev.reward_companion===undefined)ev.reward_companion=null;
+  
+  var A=cfg.attributes,R=cfg.resources,Cs=(Game.data.companions.companions||[]);
+  var ids=[]; A.forEach(function(a){ids.push(a.id);}); R.forEach(function(r){ids.push(r.id);}); ids.push('exp');
+  
+  var h='';
+  // 主角效果
+  h+='<h4>主角效果</h4>';
+  ids.forEach(function(id){h+='<div><label>'+editLabel(id)+'</label> <input type=number id=fx_'+id+' value='+(ev.effects[id]||0)+' style=display:inline;width:80px></div>';});
+  // 奖励伙伴
+  h+='<h4>奖励伙伴</h4><div><select id=reward_sel style=width:200px><option value="">(无)</option>';
+  Cs.forEach(function(c){h+='<option value='+c.id+' '+(ev.reward_companion===c.id?'selected':'')+'>'+c.name+'</option>';});
+  h+='</select></div>';
+  // 伙伴效果
+  h+='<h4>伙伴效果 <button onclick="editAddCE()" style=font-size:0.75em;margin:0>+添加</button></h4><div id=ceList>';
+  (ev.companion_effects||[]).forEach(function(ce,i){
+    h+='<div class=comp-block id=ceb_'+i+'><select id=ces_'+i+' style=width:120px onchange="editUpdateCE()">';
+    Cs.forEach(function(c){h+='<option value='+c.id+' '+(c.id===ce.companion_id?'selected':'')+'>'+c.name+'</option>';});
+    h+='</select> <button class=danger onclick="editDelCE('+i+')" style=font-size:0.7em;margin:0>X</button><br>';
+    A.forEach(function(a){h+='<label>'+editLabel(a.id)+'</label> <input type=number id=cea_'+i+'_'+a.id+' value='+((ce.effects||{})[a.id]||0)+' style=display:inline;width:80px>';});
+    R.forEach(function(r){h+='<label>'+editLabel(r.id)+'</label> <input type=number id=cer_'+i+'_'+r.id+' value='+((ce.effects||{})[r.id]||0)+' style=display:inline;width:80px>';});
+    h+='</div>';
+  });
+  h+='</div>';
+  h+='<br><button class=primary onclick="editSaveEffs('+idx+')">保存</button> <button onclick="editCloseEffs()">取消</button>';
+  
+  var d=document.createElement('div'); d.className='recruit-overlay'; d.id='effs-overlay';
+  d.innerHTML='<div class="recruit-dialog" style=max-width:600px><h3 style=color:#f0c040;margin-bottom:15px>'+esc(ev.title)+'</h3>'+h+'</div>';
+  document.body.appendChild(d);
+}
+
+function editAddCE(){
+  var Cs=Game.data.companions.companions||[];
+  var ce={companion_id:Cs.length>0?Cs[0].id:'',effects:{}};
+  if(!Game.data.events[ESEL_IDX]) Game.data.events[ESEL_IDX]={companion_effects:[]};
+  var cef=Game.data.events[ESEL_IDX].companion_effects;
+  if(!cef) cef=Game.data.events[ESEL_IDX].companion_effects=[];
+  cef.push(ce);
+  editCloseEffs(); editEventEffs(ESEL_IDX);
+}
+function editDelCE(i){
+  Game.data.events[ESEL_IDX].companion_effects.splice(i,1);
+  editCloseEffs(); editEventEffs(ESEL_IDX);
+}
+function editUpdateCE(){
+  // no-op, values are read from DOM on save
+}
+
+window.ESEL_IDX=0;
+var _origEditEventEffs=editEventEffs;
+editEventEffs=function(idx){
+  ESEL_IDX=idx; _origEditEventEffs(idx);
+};
+
+function editSaveEffs(idx){
+  var ev=Game.data.events[idx],cfg=Game.data.config,A=cfg.attributes,R=cfg.resources;
+  var fx={};
+  A.forEach(function(a){var v=+document.getElementById('fx_'+a.id).value;if(v!==0)fx[a.id]=v;});
+  R.forEach(function(r){var v=+document.getElementById('fx_'+r.id).value;if(v!==0)fx[r.id]=v;});
+  var expV=+document.getElementById('fx_exp').value; if(expV!==0)fx.exp=expV;
+  ev.effects=fx;
+  ev.reward_companion=document.getElementById('reward_sel').value||null;
+  
+  var cef=ev.companion_effects||[];
+  for(var i=0;i<cef.length;i++){
+    var ce=cef[i], sel=document.getElementById('ces_'+i);
+    if(!sel) continue;
+    ce.companion_id=sel.value;
+    ce.effects={};
+    A.forEach(function(a){var v=+document.getElementById('cea_'+i+'_'+a.id).value;if(v!==0)ce.effects[a.id]=v;});
+    R.forEach(function(r){var v=+document.getElementById('cer_'+i+'_'+r.id).value;if(v!==0)ce.effects[r.id]=v;});
+  }
+  if(cef.length===0) ev.companion_effects=[];
+  editCloseEffs();
+  editRenderEvents(editCurPage());
+}
+function editCloseEffs(){ var o=document.getElementById('effs-overlay'); if(o)o.remove(); }
+
+function editBranchOpts(idx){
+  var ev=Game.data.events[idx]; if(!ev.branch_options)ev.branch_options=[];
+  if(!ev.is_branch){ev.is_branch=true;ev.repeatable=false;ev.group_id=null;}
+  var opts=JSON.parse(JSON.stringify(ev.branch_options));
+  var grps=Game.data.groups.event_groups||[];
+  var attrs=Game.data.config.attributes||[];
+  
+  var overlay=document.createElement('div');
+  overlay.id='ebo-overlay'; overlay.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;z-index:250';
+  document.body.appendChild(overlay);
+  
+  function render(){
+    var h='<div class="branch-dialog"><h3>'+esc(ev.title)+'</h3>';
+    for(var i=0;i<opts.length;i++){
+      var o=opts[i];
+      h+='<div class="opt-card"><div>#'+(i+1)+' <button class="danger small" onclick="var o=editBranchGetOpts();o.splice('+i+',1);editBranchRender()">X</button></div>';
+      h+='<label>标签</label><input value="'+esc(o.label||'')+'" onchange="editBranchGetOpts()['+i+'].label=this.value"><br>';
+      h+='<label>描述</label><input value="'+esc(o.desc||'')+'" onchange="editBranchGetOpts()['+i+'].desc=this.value"><br>';
+      h+='<label>图标</label><input value="'+(o.icon||'')+'" style="width:60px" onchange="editBranchGetOpts()['+i+'].icon=this.value"><br>';
+      h+='<label>目标组</label><select onchange="editBranchGetOpts()['+i+'].target_group_id=this.value">';
+      for(var j=0;j<grps.length;j++)h+='<option value="'+grps[j].id+'" '+(grps[j].id===o.target_group_id?'selected':'')+'>'+grps[j].name+'</option>';
+      h+='</select><br><label>需求</label>';
+      for(var k=0;k<attrs.length;k++){
+        var a=attrs[k], rv=(o.requirements||{})[a.id]||0;
+        h+=attrs[k].label+'<input type="number" value="'+rv+'" style="width:60px" onchange="var r=editBranchGetOpts()['+i+'].requirements;if(!r)editBranchGetOpts()['+i+'].requirements={};r[\''+a.id+'\']=+this.value"> ';
+      }
+      h+='</div>';
+    }
+    h+='<br><button class="small" onclick="editBranchGetOpts().push({label:\'新选项\',desc:\'\',target_group_id:\''+(grps.length>0?grps[0].id:'')+'\',requirements:{},icon:\'\'});editBranchRender()">+ 新增</button><br><br>';
+    h+='<button class="primary" onclick="editBranchSave('+idx+')">保存</button> <button onclick="editBranchClose()">取消</button></div>';
+    overlay.innerHTML=h;
+  }
+  
+  window._ebo=overlay; window._ebo_opts=opts;
+  window.editBranchGetOpts=function(){return window._ebo_opts;};
+  window.editBranchRender=render;
+  window.editBranchClose=function(){var o=document.getElementById('ebo-overlay');if(o)o.remove();window._ebo=null;window._ebo_opts=null;};
+  window.editBranchSave=function(idx){Game.data.events[idx].branch_options=window._ebo_opts;Game.data.events[idx].is_branch=window._ebo_opts.length>0;editBranchClose();editRenderEvents(editCurPage());};
+  render();
+}
+
+function editExportCSV(){
+  var ls=['id,title,description,category,weight,repeatable,group_id,is_branch,effects'];
+  Game.data.events.forEach(function(ev){
+    var eff=Object.entries(ev.effects||{}).map(function(e){return e[0]+':'+e[1];}).join('|');
+    ls.push(ev.id+',"'+(ev.title||'').replace(/"/g,'""')+'","'+(ev.description||'').replace(/"/g,'""')+'",'+ev.category+','+(ev.weight||10)+','+(ev.repeatable!==false)+','+(ev.group_id||'')+','+(!!ev.is_branch)+','+eff);
+  });
+  var b=new Blob(['\ufeff'+ls.join('\n')],{type:'text/csv;charset=utf-8'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='events.csv';a.click();editToast('已导出');
+}
+function editImportCSV(){
+  var f=document.getElementById('csv-file').files[0];if(!f)return;
+  var reader=new FileReader();
+  reader.onload=function(e){
+    var ls=e.target.result.split('\n').filter(function(l){return l.trim();});
+    if(ls[0]&&(ls[0].startsWith('id')||ls[0].startsWith('\ufeffid')))ls.shift();
+    var cnt=0,mx=Game.data.events.reduce(function(x,e){return Math.max(x,e.id||0);},0);
+    ls.forEach(function(l){
+      var p=editParseCSV(l);if(p.length<8)return;
+      var eff={};if(p[8])p[8].split('|').forEach(function(pr){var kv=pr.split(':');if(kv[0]&&kv[1]!==undefined)eff[kv[0].trim()]=parseInt(kv[1])||0;});
+      Game.data.events.push({id:++mx,title:p[1]||'',description:p[2]||'',category:['positive','negative','neutral'].includes(p[3])?p[3]:'neutral',weight:parseInt(p[4])||10,repeatable:p[5]!=='false',group_id:p[6]||null,is_branch:p[7]==='true',branch_options:null,effects:eff});
+      cnt++;
+    });
+    editRenderEvents(1);editToast('导入 '+cnt+' 个');document.getElementById('csv-file').value='';
+  };
+  reader.readAsText(f);
+}
+function editParseCSV(l){var r=[],c='',iq=false;for(var i=0;i<l.length;i++){var ch=l[i];if(iq){if(ch==='"')iq=false;else c+=ch;}else{if(ch==='"')iq=true;else if(ch===','){r.push(c);c='';}else c+=ch;}}r.push(c);return r;}
+function editSaveEvents(){LSset('events',Game.data.events);editToast('已保存');}
+
+// 事件组页
+function editLoadGroupsUI(){editRenderGroups();}
+function editRenderGroups(){
+  var gs=Game.data.groups.event_groups||[], h='';
+  gs.forEach(function(g,i){
+    h+='<div class="group-card"><div class="g-header"><input value="'+esc(g.name)+'" onchange="Game.data.groups.event_groups['+i+'].name=this.value" style="width:200px"><input value="'+esc(g.id)+'" onchange="Game.data.groups.event_groups['+i+'].id=this.value" style="width:150px;color:#888"> <button class="danger small" onclick="Game.data.groups.event_groups.splice('+i+',1);editRenderGroups()">删除</button></div><div class="row"><div class="wide"><label>描述</label><input value="'+esc(g.description||'')+'" onchange="Game.data.groups.event_groups['+i+'].description=this.value"></div></div><div class="section"><h3>事件序列</h3>';
+    (g.event_ids||[]).forEach(function(eid,j){
+      var ev=Game.data.events.find(function(x){return x.id===eid;});
+      h+='<div class="ev-seq-item"><span>'+(j+1)+'.</span><span class="ev-title">#'+eid+' '+(ev?ev.title:'[不存在]')+'</span><button class="small" onclick="var ids=Game.data.groups.event_groups['+i+'].event_ids;if(j>0){var t=ids[j];ids[j]=ids[j-1];ids[j-1]=t;editRenderGroups();}">&uarr;</button><button class="small" onclick="var ids=Game.data.groups.event_groups['+i+'].event_ids;if(j<ids.length-1){var t=ids[j];ids[j]=ids[j+1];ids[j+1]=t;editRenderGroups();}">&darr;</button><button class="danger small" onclick="Game.data.groups.event_groups['+i+'].event_ids.splice('+j+',1);editRenderGroups()">X</button></div>';
+    });
+    h+='<select onchange="var v=this.value;if(v){if(!Game.data.groups.event_groups['+i+'].event_ids)Game.data.groups.event_groups['+i+'].event_ids=[];Game.data.groups.event_groups['+i+'].event_ids.push(parseInt(v));this.value=\'\';editRenderGroups();}"><option value="">+ 添加事件</option>'+Game.data.events.map(function(e){return'<option value="'+e.id+'">#'+e.id+' '+esc(e.title)+'</option>';}).join('')+'</select></div></div>';
+  });
+  document.getElementById('group-list').innerHTML=h||'<div style="color:#555">暂无</div>';
+}
+function editAddGroup(){
+  var ids=Game.data.groups.event_groups.map(function(g){return g.id;}), nid='group_'+Date.now();
+  while(ids.indexOf(nid)>=0)nid+='_';
+  Game.data.groups.event_groups.push({id:nid,name:'新事件组',description:'',event_ids:[]});
+  editRenderGroups();
+}
+function editSaveGroups(){LSset('groups',Game.data.groups);editToast('已保存');}
+
+// ==================== 启动 ====================
+document.getElementById('char-name').addEventListener('blur',function(){Game.state.name=this.value.trim()||'冒险者'; Game.save();});
+var G = Game;
+Game.init();
+</script>
+</body>
+</html>

@@ -1,0 +1,2 @@
+uid=5_0 RootWebArea url="https://nitter.net/shemalefun2"
+  uid=5_1 StaticText "A"

@@ -1,0 +1,7 @@
+uid=6_0 RootWebArea "X" url="https://x.com/i/flow/login"
+  uid=6_1 generic
+  uid=6_2 group focusable focused
+    uid=6_3 dialog modal
+  uid=6_4 generic
+  uid=6_5 main
+  uid=6_6 StaticText "A"
